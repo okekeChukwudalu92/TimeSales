@@ -3,6 +3,8 @@
 // Postgres functions and row-level security policies.
 import { loadDb, saveDb, getSession, insert } from "./localDb.js";
 
+import { TRACK_STOCK } from "./features.js";
+
 const EPS = 1e-9;
 const num = (v) => Number(v) || 0;
 const money = (v) => Math.round((v + Number.EPSILON) * 100) / 100;
@@ -123,7 +125,7 @@ function createSale(db, uid, b) {
       factor = db.product_units.find((u) => u.product_id === product.id && u.unit_name === line.unitSold)
         ?.conversion_to_base || fail(`Unknown sell unit ${line.unitSold} for this product`);
     }
-    const lots_costed = consume(db, product, quantity / factor);
+    const lots_costed = TRACK_STOCK ? consume(db, product, quantity / factor) : [];
     amount += quantity * price;
     cogs += sum(lots_costed, (l) => l.cost);
     return insert(db, "sale_lines", {

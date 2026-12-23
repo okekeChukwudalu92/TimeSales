@@ -21,13 +21,10 @@ import SyncStatus from "./SyncStatus.jsx";
 
 const navItems = [
   { label: "Dashboard", icon: LayoutDashboard, path: "/dashboard" },
-  { label: "Sales", icon: TrendingUp, path: "/pos" },
-  { label: "POS", icon: ShoppingCart, path: "/pos" },
+  { label: "Sales", icon: TrendingUp, path: "/sales" },
   { label: "Invoices", icon: FileText, path: "/invoices" },
   { label: "Customers", icon: Users, path: "/customers" },
-  { label: "Inventory", icon: Package, path: "/inventory" },
-  { label: "Purchases", icon: ShoppingBag, path: "/inventory" },
-  { label: "Expenses", icon: Receipt, path: "/expenses" },
+  { label: "Products", icon: Package, path: "/inventory" },
   { label: "Reports", icon: BarChart3, path: "/reports" },
   { label: "Workers", icon: Users, path: "/workers" },
   { label: "Team", icon: UserCog, path: "/team" },
@@ -244,8 +241,8 @@ export default function AppShell() {
       <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white border-t flex items-center justify-around h-16" style={{ borderColor: C.border }}>
         {[
           { icon: LayoutDashboard, label: "Home", path: "/dashboard" },
-          { icon: ShoppingCart, label: "POS", path: "/pos" },
-          { icon: Package, label: "Stock", path: "/inventory" },
+          { icon: ShoppingCart, label: "Sales", path: "/sales" },
+          { icon: Package, label: "Products", path: "/inventory" },
           { icon: BarChart3, label: "Reports", path: "/reports" },
           { icon: Settings, label: "Settings", path: "/settings" },
         ].map((item) => {

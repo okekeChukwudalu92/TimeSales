@@ -1,5 +1,6 @@
+import { TRACK_STOCK } from "../lib/features.js";
 import { useState, useMemo, useEffect, useCallback } from "react";
-import { useOutletContext } from "react-router-dom";
+import { Link, useOutletContext } from "react-router-dom";
 import {
   Search, Plus, Minus, X, ShoppingCart, Banknote, Landmark, Clock,
   User, ChevronDown, Check, Trash2, Package, AlertCircle
@@ -34,6 +35,7 @@ function baseStock(product) {
 }
 
 function availableInUnit(product, unitName) {
+  if (!TRACK_STOCK) return Infinity;
   const u = unitsFor(product).find((x) => x.name === unitName);
   if (!u) return 0;
   return Math.floor(baseStock(product) * u.conversion);
@@ -60,49 +62,6 @@ export default function POS() {
   const [workers, setWorkers] = useState([]);
   const [workerId, setWorkerId] = useState("");
   const [posted, setPosted] = useState(null); // last completed sale summary
-
-  const [showHistory, setShowHistory] = useState(false);
-  const [sales, setSales] = useState([]);
-  const [salesLoading, setSalesLoading] = useState(false);
-  const [saleReturnLine, setSaleReturnLine] = useState(null); // { line, saleId }
-  const [saleReturnQty, setSaleReturnQty] = useState("");
-  const [saleReturnReason, setSaleReturnReason] = useState("");
-  const [savingSaleReturn, setSavingSaleReturn] = useState(false);
-  const [returnError, setReturnError] = useState("");
-
-  const productName = (id) => products.find((p) => p.id === id)?.name || "Item";
-
-  const loadSales = useCallback(() => {
-    if (!shopId) return;
-    setSalesLoading(true);
-    api.get(`/sales?shopId=${shopId}`)
-      .then((data) => { setSales(data || []); setSalesLoading(false); })
-      .catch((err) => { setError(err.message); setSalesLoading(false); });
-  }, [shopId]);
-
-  useEffect(() => { if (showHistory) loadSales(); }, [showHistory, loadSales]);
-
-  const submitSaleReturn = async () => {
-    if (!saleReturnLine || !saleReturnQty) return;
-    setSavingSaleReturn(true);
-    setReturnError("");
-    try {
-      await api.post("/returns/sale", {
-        saleLineId: saleReturnLine.line.id,
-        quantityReturned: Number(saleReturnQty),
-        reason: saleReturnReason || undefined,
-      });
-      loadSales();
-      refresh(); // stock changed, refresh product list too
-      setSaleReturnLine(null);
-      setSaleReturnQty("");
-      setSaleReturnReason("");
-    } catch (err) {
-      setReturnError(err.message);
-    } finally {
-      setSavingSaleReturn(false);
-    }
-  };
 
   const refresh = useCallback(() => {
     if (!shopId) return;
@@ -240,13 +199,9 @@ export default function POS() {
             <p className="text-xs text-slate-400">{selectedShop.name}</p>
           </div>
           <span className="flex items-center gap-2">
-            <button
-              onClick={() => setShowHistory(true)}
-              className="flex items-center gap-1.5 text-xs font-medium text-slate-500 bg-white border rounded-full px-3 py-1.5"
-              style={{ borderColor: C.border }}
-            >
-              <Clock size={13} /> History
-            </button>
+            <Link to="/sales" className="flex items-center gap-1.5 text-xs font-medium text-slate-500 bg-white border rounded-full px-3 py-1.5" style={{ borderColor: C.border }}>
+              <Clock size={13} /> Sales
+            </Link>
             <span className="flex items-center gap-1.5 text-xs font-medium text-slate-500 bg-white border rounded-full px-3 py-1.5" style={{ borderColor: C.border }}>
               <User size={13} /> {user?.user_metadata?.name || user?.email}
             </span>
@@ -290,9 +245,9 @@ export default function POS() {
                   <Package size={17} style={{ color: C.primary }} />
                 </div>
                 <p className="text-[13px] font-semibold text-slate-900 leading-snug">{p.name}</p>
-                <p className={`text-[11px] font-medium mt-2 ${low ? "text-amber-600" : "text-slate-400"}`}>
+                {TRACK_STOCK && <p className={`text-[11px] font-medium mt-2 ${low ? "text-amber-600" : "text-slate-400"}`}>
                   {stock} {p.base_unit}{stock === 1 ? "" : "s"} left
-                </p>
+                </p>}
               </button>
             );
           })}
@@ -326,7 +281,7 @@ export default function POS() {
                           >
                             <div className="text-left">
                               <p className="text-[13px] font-medium text-slate-900 capitalize">{u.name}</p>
-                              <p className="text-[11px] text-slate-400">{avail} available</p>
+                              <p className="text-[11px] text-slate-400">{TRACK_STOCK ? `${avail} available` : ""}</p>
                             </div>
                           </button>
                         );
@@ -703,102 +658,6 @@ export default function POS() {
               style={{ backgroundColor: C.primary }}
             >
               New Sale
-            </button>
-          </div>
-        </div>
-      )}
-      {/* ---------- Sales History + Returns ---------- */}
-      {showHistory && (
-        <div className="fixed inset-0 z-50 flex items-end lg:items-center justify-center px-0 lg:px-4">
-          <div className="absolute inset-0 bg-slate-900/40" onClick={() => setShowHistory(false)} />
-          <div className="relative w-full lg:max-w-lg bg-white rounded-t-3xl lg:rounded-3xl max-h-[85vh] flex flex-col">
-            <div className="flex items-center justify-between px-5 py-4 border-b" style={{ borderColor: C.border }}>
-              <span className="text-sm font-semibold text-slate-900">Sales History — {selectedShop.name}</span>
-              <button onClick={() => setShowHistory(false)}><X size={16} className="text-slate-400" /></button>
-            </div>
-
-            <div className="flex-1 overflow-y-auto px-5 py-3 space-y-3">
-              {salesLoading ? (
-                <p className="text-xs text-slate-400 text-center py-6">Loading…</p>
-              ) : sales.length === 0 ? (
-                <p className="text-xs text-slate-400 text-center py-6">No sales yet.</p>
-              ) : (
-                sales.map((s) => (
-                  <div key={s.id} className="border rounded-2xl px-4 py-3" style={{ borderColor: C.border }}>
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-[12px] text-slate-400">
-                        {new Date(s.created_at).toLocaleString()} · {s.channel}
-                        {s.customers?.name ? ` · ${s.customers.name}` : ""}
-                        {s.worker_name ? ` · ${s.worker_name}` : ""}
-                      </span>
-                      <span className="text-[13px] font-semibold tabular-nums text-slate-900">{money(s.net_amount)}</span>
-                    </div>
-                    <div className="space-y-1.5">
-                      {(s.sale_lines || []).map((line) => (
-                        <div key={line.id} className="flex items-center justify-between text-[12px]">
-                          <span className="text-slate-600">{productName(line.product_id)} · {line.quantity} {line.unit_sold}{line.returned > 0 ? ` · ${line.returned} returned` : ""}</span>
-                          {line.returned < line.quantity && (
-                          <button
-                            onClick={() => { setSaleReturnLine({ line, saleId: s.id }); setReturnError(""); }}
-                            className="text-[10px] font-semibold text-red-600 border border-red-200 rounded-full px-2 py-0.5"
-                          >
-                            Return
-                          </button>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ---------- Return a sale line modal ---------- */}
-      {saleReturnLine && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center px-4">
-          <div className="absolute inset-0 bg-slate-900/40" onClick={() => setSaleReturnLine(null)} />
-          <div className="relative w-full max-w-sm bg-white rounded-3xl p-5">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-sm font-semibold text-slate-900">Return item</h3>
-              <button onClick={() => setSaleReturnLine(null)}><X size={16} className="text-slate-400" /></button>
-            </div>
-            <p className="text-[12px] text-slate-500 mb-4">
-              {productName(saleReturnLine.line.product_id)} · sold {saleReturnLine.line.quantity} {saleReturnLine.line.unit_sold}
-            </p>
-
-            {returnError && (
-              <div className="mb-3 text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{returnError}</div>
-            )}
-
-            <label className="text-[11px] font-medium text-slate-500 block mb-1">Quantity to return</label>
-            <input
-              type="number"
-              value={saleReturnQty}
-              onChange={(e) => setSaleReturnQty(e.target.value)}
-              placeholder={`up to ${saleReturnLine.line.quantity - saleReturnLine.line.returned}`}
-              className="w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none mb-3"
-              style={{ borderColor: C.border }}
-            />
-
-            <label className="text-[11px] font-medium text-slate-500 block mb-1">Reason (optional)</label>
-            <input
-              value={saleReturnReason}
-              onChange={(e) => setSaleReturnReason(e.target.value)}
-              placeholder="e.g. customer changed mind"
-              className="w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none mb-4"
-              style={{ borderColor: C.border }}
-            />
-
-            <button
-              onClick={submitSaleReturn}
-              disabled={savingSaleReturn || !saleReturnQty}
-              className="w-full rounded-xl py-3 text-sm font-semibold text-white disabled:opacity-50"
-              style={{ backgroundColor: C.danger }}
-            >
-              {savingSaleReturn ? "Processing…" : "Confirm Return"}
             </button>
           </div>
         </div>

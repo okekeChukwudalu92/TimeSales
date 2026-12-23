@@ -1,3 +1,4 @@
+import { TRACK_STOCK } from "../lib/features.js";
 import { useOutletContext, useNavigate } from "react-router-dom";
 import { useState, useEffect, useCallback } from "react";
 import {
@@ -60,7 +61,7 @@ function StatCard({ label, value, icon: Icon, accent, i }) {
 
 
 export default function Dashboard() {
-  const [tab, setTab] = useState("stock");
+  const [tab, setTab] = useState(TRACK_STOCK ? "stock" : "sales");
   const navigate = useNavigate();
   const { selectedShop, businessId } = useOutletContext();
   const isAllShops = selectedShop?.id === "all";
@@ -72,7 +73,7 @@ export default function Dashboard() {
   const [sales, setSales] = useState([]);
 
   const tabs = [
-    { key: "stock", label: "Low Stock" },
+    ...(TRACK_STOCK ? [{ key: "stock", label: "Low Stock" }] : []),
     { key: "sales", label: "Latest Sales" },
   ];
 
@@ -231,7 +232,7 @@ export default function Dashboard() {
                 ))}
             </div>
 
-            <button onClick={() => navigate(tab === "stock" ? "/inventory" : "/pos")} className="mt-4 w-full flex items-center justify-center gap-1 text-xs font-medium text-blue-600 py-2 rounded-xl hover:bg-blue-50">
+            <button onClick={() => navigate(tab === "stock" ? "/inventory" : "/sales")} className="mt-4 w-full flex items-center justify-center gap-1 text-xs font-medium text-blue-600 py-2 rounded-xl hover:bg-blue-50">
               View all <ChevronRight size={13} />
             </button>
           </div>
