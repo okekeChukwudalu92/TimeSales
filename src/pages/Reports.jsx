@@ -70,7 +70,7 @@ export default function Reports() {
   }
 
   const totalFor = (channel) =>
-    sales.filter((s) => !channel || s.channel === channel).reduce((sum, s) => sum + Number(s.total_amount), 0);
+    sales.filter((s) => !channel || s.channel === channel).reduce((sum, s) => sum + Number(s.net_amount), 0);
 
   return (
     <div className="w-full" style={{ backgroundColor: C.bg, fontFamily: "Inter, sans-serif" }}>
@@ -99,7 +99,7 @@ export default function Reports() {
             <Row label="Bank" value={totalFor("BANK")} />
             <Row label="Credit" value={totalFor("CREDIT")} />
             <Divider />
-            <Row label="Total sales (before returns)" value={totalFor()} bold big />
+            <Row label="Total sales (after returns)" value={totalFor()} bold big />
           </div>
         )}
 

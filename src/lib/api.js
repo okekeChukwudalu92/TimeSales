@@ -157,7 +157,8 @@ function saleReturn(db, uid, b) {
     find(db, "purchase_lots", used.lotId).remaining_quantity += quantityRestocked;
     return { lotId: used.lotId, quantityRestocked };
   });
-  const amount = money(line.unit_price * qty);
+  const paidShare = sale.total_amount / (sale.total_amount + num(sale.discount_amount) || 1);
+  const amount = money(line.unit_price * qty * paidShare);
   const row = insert(db, "sale_returns", {
     shop_id: sale.shop_id, sale_line_id: line.id, quantity_returned: qty, amount_returned: amount,
     cogs_returned: money(sum(line.lots_costed, (l) => l.cost) * share),
@@ -224,6 +225,17 @@ function trading(db, ids, start, end) {
   return { totalSales, totalCOGS, grossProfit: money(totalSales - totalCOGS) };
 }
 
+// A sale's lines with how much of each came back, and its value after returns
+function withReturns(db, sale) {
+  let refunded = 0;
+  const sale_lines = db.sale_lines.filter((l) => l.sale_id === sale.id).map((line) => {
+    const back = db.sale_returns.filter((r) => r.sale_line_id === line.id);
+    refunded += sum(back, (r) => r.amount_returned);
+    return { ...line, returned: sum(back, (r) => r.quantity_returned) };
+  });
+  return { sale_lines, net_amount: money(sale.total_amount - refunded) };
+}
+
 const balanceOf = (entries) => money(sum(entries, (e) => (e.type === "CHARGE" ? e.amount : -e.amount)));
 
 function report(db, uid, name, q) {
@@ -274,8 +286,7 @@ const invoiceView = (inv) => ({
 // Sales per worker, net of returns. Removed workers are hidden but keep their history.
 function workerStats(db, ids) {
   const today = new Date().toDateString();
-  const value = (s) => s.total_amount - sum(db.sale_returns.filter((r) =>
-    db.sale_lines.some((l) => l.id === r.sale_line_id && l.sale_id === s.id)), (r) => r.amount_returned);
+  const value = (s) => withReturns(db, s).net_amount;
   return inScope(db, "workers", ids).filter((w) => w.active).map((w) => {
     const sales = db.sales.filter((s) => s.worker_id === w.id);
     const todays = sales.filter((s) => new Date(s.created_at).toDateString() === today);
@@ -402,7 +413,7 @@ function handle(db, uid, method, parts, q, b) {
     if (!get) return createSale(db, uid, b);
     return inScope(db, "sales", scope(db, uid, q)).sort(by("created_at", -1)).map((s) => ({
       ...s,
-      sale_lines: db.sale_lines.filter((l) => l.sale_id === s.id),
+      ...withReturns(db, s),
       customers: db.customers.find((c) => c.id === s.customer_id) || null,
     }));
   }

@@ -731,18 +731,20 @@ export default function POS() {
                         {s.customers?.name ? ` · ${s.customers.name}` : ""}
                         {s.worker_name ? ` · ${s.worker_name}` : ""}
                       </span>
-                      <span className="text-[13px] font-semibold tabular-nums text-slate-900">{money(s.total_amount)}</span>
+                      <span className="text-[13px] font-semibold tabular-nums text-slate-900">{money(s.net_amount)}</span>
                     </div>
                     <div className="space-y-1.5">
                       {(s.sale_lines || []).map((line) => (
                         <div key={line.id} className="flex items-center justify-between text-[12px]">
-                          <span className="text-slate-600">{productName(line.product_id)} · {line.quantity} {line.unit_sold}</span>
+                          <span className="text-slate-600">{productName(line.product_id)} · {line.quantity} {line.unit_sold}{line.returned > 0 ? ` · ${line.returned} returned` : ""}</span>
+                          {line.returned < line.quantity && (
                           <button
                             onClick={() => { setSaleReturnLine({ line, saleId: s.id }); setReturnError(""); }}
                             className="text-[10px] font-semibold text-red-600 border border-red-200 rounded-full px-2 py-0.5"
                           >
                             Return
                           </button>
+                          )}
                         </div>
                       ))}
                     </div>
@@ -776,7 +778,7 @@ export default function POS() {
               type="number"
               value={saleReturnQty}
               onChange={(e) => setSaleReturnQty(e.target.value)}
-              placeholder={`up to ${saleReturnLine.line.quantity}`}
+              placeholder={`up to ${saleReturnLine.line.quantity - saleReturnLine.line.returned}`}
               className="w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none mb-3"
               style={{ borderColor: C.border }}
             />
