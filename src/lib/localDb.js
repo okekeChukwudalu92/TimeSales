@@ -20,6 +20,10 @@ export function loadDb() {
 export function saveDb(db) {
   try {
     localStorage.setItem(DB_KEY, JSON.stringify(db));
+    // count saves so the backup knows there is something new (see sync.js)
+    const meta = JSON.parse(localStorage.getItem("ledgeros:sync") || "{}");
+    localStorage.setItem("ledgeros:sync", JSON.stringify({ ...meta, rev: (meta.rev || 0) + 1 }));
+    globalThis.dispatchEvent?.(new Event("ledgeros:saved"));
   } catch {
     throw new Error("Couldn't save: browser storage is full or blocked.");
   }
