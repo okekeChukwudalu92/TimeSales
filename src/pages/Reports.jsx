@@ -1,3 +1,4 @@
+import { TRACK_STOCK } from "../lib/features.js";
 import { useState, useEffect, useCallback } from "react";
 import { useOutletContext } from "react-router-dom";
 import { BarChart3, TrendingUp, Clock, AlertTriangle, AlertCircle } from "lucide-react";
@@ -81,7 +82,7 @@ export default function Reports() {
         <div className="flex gap-1 mb-5 bg-slate-100 rounded-xl p-1 w-fit flex-wrap">
           {[
             { key: "sales", label: "Sales", icon: TrendingUp },
-            { key: "aging", label: "Inventory Aging", icon: Clock },
+            ...(TRACK_STOCK ? [{ key: "aging", label: "Inventory Aging", icon: Clock }] : []),
           ].map((t) => (
             <button
               key={t.key}

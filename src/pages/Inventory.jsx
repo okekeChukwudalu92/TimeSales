@@ -1,5 +1,6 @@
+import { TRACK_STOCK } from "../lib/features.js";
 import { useState, useEffect, useCallback } from "react";
-import { useOutletContext } from "react-router-dom";
+import { useOutletContext, useLocation } from "react-router-dom";
 import {
   Package, Plus, ChevronDown, ChevronRight, AlertTriangle, Boxes,
   X, Layers, AlertCircle
@@ -27,7 +28,10 @@ export default function Inventory() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const { search } = useLocation();
   const [tab, setTab] = useState("stock");
+  // the Purchases menu item opens straight onto Log Purchase
+  useEffect(() => { setTab(new URLSearchParams(search).get("tab") || "stock"); }, [search]);
   const [expanded, setExpanded] = useState(null);
   const [saving, setSaving] = useState(false);
 
@@ -205,7 +209,7 @@ export default function Inventory() {
         <div className="flex gap-1 my-5 bg-slate-100 rounded-xl p-1 w-fit flex-wrap">
           {[
             { key: "stock", label: "Stock" },
-            { key: "purchase", label: "Log Purchase" },
+            ...(TRACK_STOCK ? [{ key: "purchase", label: "Log Purchase" }] : []),
             { key: "product", label: "Add Product" },
           ].map((t) => (
             <button
@@ -243,22 +247,22 @@ export default function Inventory() {
                       </span>
                       <div className="text-left">
                         <p className="text-[13.5px] font-semibold text-slate-900">{p.name}</p>
-                        <p className="text-[11px] text-slate-400">{(p.purchase_lots || []).length} lot{(p.purchase_lots || []).length === 1 ? "" : "s"}</p>
+                        {TRACK_STOCK && <p className="text-[11px] text-slate-400">{(p.purchase_lots || []).length} lot{(p.purchase_lots || []).length === 1 ? "" : "s"}</p>}
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
-                      <div className="text-right">
+                      {TRACK_STOCK && <div className="text-right">
                         <p className={`text-[13px] font-semibold tabular-nums ${low ? "text-amber-600" : "text-slate-900"}`}>
                           {stock} {p.base_unit}{stock === 1 ? "" : "s"}
                         </p>
-                                              </div>
+                                              </div>}
                       {isOpen ? <ChevronDown size={16} className="text-slate-400" /> : <ChevronRight size={16} className="text-slate-400" />}
                     </div>
                   </button>
 
                   {isOpen && (
                     <div className="border-t px-4 py-3 space-y-2" style={{ borderColor: C.border }}>
-                      {low && (
+                      {TRACK_STOCK && low && (
                         <div className="flex items-center gap-1.5 text-[11px] text-amber-600 font-medium mb-1">
                           <AlertTriangle size={12} /> Running low
                         </div>
@@ -285,6 +289,7 @@ export default function Inventory() {
                         </div>
                       </div>
 
+                      {TRACK_STOCK && (<>
                       {(p.purchase_lots || [])
                         .slice()
                         .sort((a, b) => new Date(b.purchase_date) - new Date(a.purchase_date))
@@ -308,6 +313,7 @@ export default function Inventory() {
                       {(p.purchase_lots || []).length === 0 && (
                         <p className="text-[11px] text-slate-400">No stock purchased yet for this product.</p>
                       )}
+                      </>)}
                       <div className="pt-2 flex flex-wrap gap-1.5">
                         {(p.product_units || []).map((u) => (
                           <span key={u.id} className="text-[10px] font-medium text-slate-500 bg-slate-50 border rounded-full px-2 py-0.5" style={{ borderColor: C.border }}>

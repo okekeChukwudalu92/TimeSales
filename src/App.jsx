@@ -11,9 +11,9 @@ import POS from "./pages/POS.jsx";
 import Inventory from "./pages/Inventory.jsx";
 import Customers from "./pages/Customers.jsx";
 import Reports from "./pages/Reports.jsx";
-import Expenses from "./pages/Expenses.jsx";
 import Invoices from "./pages/Invoices.jsx";
 import Team from "./pages/Team.jsx";
+import Sales from "./pages/Sales.jsx";
 import Workers from "./pages/Workers.jsx";
 import Settings from "./pages/Settings.jsx";
 
@@ -52,9 +52,9 @@ export default function App() {
           <Route path="/inventory" element={<Inventory />} />
           <Route path="/customers" element={<Customers />} />
           <Route path="/reports" element={<Reports />} />
-          <Route path="/expenses" element={<Expenses />} />
           <Route path="/invoices" element={<Invoices />} />
           <Route path="/team" element={<Team />} />
+          <Route path="/sales" element={<Sales />} />
           <Route path="/workers" element={<Workers />} />
           <Route path="/settings" element={<Settings />} />
         </Route>
