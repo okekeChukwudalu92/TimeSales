@@ -104,7 +104,7 @@ export default function AppShell() {
             <div className="flex items-start gap-1.5 mt-2 bg-red-50 border border-red-100 rounded-lg px-2.5 py-2">
               <AlertCircle size={12} className="text-red-500 mt-0.5 shrink-0" />
               <p className="text-[11px] text-red-600 leading-snug">
-                Couldn't load shops: {shopsError}. If the backend was just deployed, it may still be waking up — try refreshing in a moment.
+                Couldn't load shops: {shopsError}. Try refreshing the page.
               </p>
             </div>
           )}

@@ -1,45 +1,40 @@
 import { createContext, useContext, useEffect, useState } from "react";
-import { supabase } from "../lib/supabaseClient.js";
+import * as db from "../lib/localDb.js";
+
+const { getSession } = db;
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [session, setSession] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [session, setSession] = useState(getSession);
 
+  // keep tabs in step when one logs in or out
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      setLoading(false);
-    });
-
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, newSession) => {
-      setSession(newSession);
-    });
-
-    return () => listener.subscription.unsubscribe();
+    const sync = () => setSession(getSession());
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
   }, []);
 
-  const signUp = async (email, password, name) => {
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: { data: { name } }, // read by the handle_new_user trigger into profiles.name
-    });
-    return { data, error };
+  const start = async (action) => {
+    try {
+      const next = await action();
+      setSession(next);
+      return { data: { session: next }, error: null };
+    } catch (error) {
+      return { data: { session: null }, error };
+    }
   };
 
-  const signIn = async (email, password) => {
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-    return { data, error };
-  };
+  const signUp = (email, password, name) => start(() => db.signUp(email, password, name));
+  const signIn = (email, password) => start(() => db.signIn(email, password));
 
   const signOut = async () => {
-    await supabase.auth.signOut();
+    db.signOut();
+    setSession(null);
   };
 
   return (
-    <AuthContext.Provider value={{ session, user: session?.user ?? null, loading, signUp, signIn, signOut }}>
+    <AuthContext.Provider value={{ session, user: session?.user ?? null, loading: false, signUp, signIn, signOut }}>
       {children}
     </AuthContext.Provider>
   );
