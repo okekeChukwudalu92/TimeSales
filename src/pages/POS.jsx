@@ -57,6 +57,8 @@ export default function POS() {
   const [customerOpen, setCustomerOpen] = useState(false);
   const [customer, setCustomer] = useState(null);
   const [discount, setDiscount] = useState("");
+  const [workers, setWorkers] = useState([]);
+  const [workerId, setWorkerId] = useState("");
   const [posted, setPosted] = useState(null); // last completed sale summary
 
   const [showHistory, setShowHistory] = useState(false);
@@ -108,8 +110,11 @@ export default function POS() {
     Promise.all([
       api.get(`/products?shopId=${shopId}`),
       api.get(`/customers?shopId=${shopId}`),
+      api.get(`/workers?shopId=${shopId}`),
     ])
-      .then(([productsData, customersData]) => {
+      .then(([productsData, customersData, workersData]) => {
+        setWorkers(workersData);
+        setWorkerId("");
         setLoading(false);
         setProducts(productsData || []);
         setCustomers(customersData || []);
@@ -171,6 +176,7 @@ export default function POS() {
     cart.length > 0 &&
     cart.every((i) => i.price > 0) &&
     (payment !== "credit" || customer) &&
+    (workers.length === 0 || workerId) &&
     discountAmount <= total;
 
   const postSale = async () => {
@@ -189,6 +195,7 @@ export default function POS() {
         customerId: payment === "credit" ? customer?.id : null,
         channel: payment.toUpperCase(),
         discountAmount,
+        workerId,
         lines,
       });
     } catch (err) {
@@ -205,6 +212,7 @@ export default function POS() {
       postedBy: user?.user_metadata?.name || user?.email || "You",
     });
     setCart([]);
+    setWorkerId("");
     setCustomer(null);
     setDiscount("");
     setPayment("cash");
@@ -385,6 +393,18 @@ export default function POS() {
 
         <div className="px-5 py-4 border-t space-y-4" style={{ borderColor: C.border }}>
           <div>
+            {workers.length > 0 && (
+              <select
+                aria-label="Worker"
+                value={workerId}
+                onChange={(e) => setWorkerId(e.target.value)}
+                className="w-full rounded-xl border px-3 py-2.5 text-[13px] bg-white outline-none mb-3"
+                style={{ borderColor: C.border }}
+              >
+                <option value="">Who made this sale?</option>
+                {workers.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+              </select>
+            )}
             <p className="text-[11px] font-medium text-slate-500 mb-2">Payment method</p>
             <div className="grid grid-cols-3 gap-2">
               {[
@@ -543,6 +563,18 @@ export default function POS() {
 
             <div className="px-5 py-4 border-t space-y-4" style={{ borderColor: C.border }}>
               <div>
+                {workers.length > 0 && (
+                  <select
+                    aria-label="Worker"
+                    value={workerId}
+                    onChange={(e) => setWorkerId(e.target.value)}
+                    className="w-full rounded-xl border px-3 py-2.5 text-[13px] bg-white outline-none mb-3"
+                    style={{ borderColor: C.border }}
+                  >
+                    <option value="">Who made this sale?</option>
+                    {workers.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+                  </select>
+                )}
                 <p className="text-[11px] font-medium text-slate-500 mb-2">Payment method</p>
                 <div className="grid grid-cols-3 gap-2">
                   {[
@@ -697,6 +729,7 @@ export default function POS() {
                       <span className="text-[12px] text-slate-400">
                         {new Date(s.created_at).toLocaleString()} · {s.channel}
                         {s.customers?.name ? ` · ${s.customers.name}` : ""}
+                        {s.worker_name ? ` · ${s.worker_name}` : ""}
                       </span>
                       <span className="text-[13px] font-semibold tabular-nums text-slate-900">{money(s.total_amount)}</span>
                     </div>

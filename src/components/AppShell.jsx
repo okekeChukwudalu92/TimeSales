@@ -28,6 +28,7 @@ const navItems = [
   { label: "Purchases", icon: ShoppingBag, path: "/inventory" },
   { label: "Expenses", icon: Receipt, path: "/expenses" },
   { label: "Reports", icon: BarChart3, path: "/reports" },
+  { label: "Workers", icon: Users, path: "/workers" },
   { label: "Team", icon: UserCog, path: "/team" },
 ];
 

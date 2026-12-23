@@ -6,7 +6,7 @@ const TABLES = [
   "users", "businesses", "shops", "user_roles", "products", "product_units", "purchase_lots",
   "sales", "sale_lines", "sale_returns", "purchase_returns", "capital_entries",
   "cash_bank_transfers", "expenses", "customers", "customer_debt_entries", "suppliers",
-  "supplier_balance_entries", "invoices", "audit_logs",
+  "supplier_balance_entries", "invoices", "audit_logs", "workers",
 ];
 
 export function loadDb() {
