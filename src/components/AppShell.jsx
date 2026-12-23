@@ -17,6 +17,7 @@ const C = {
 };
 
 const ALL_SHOPS = { id: "all", name: "All Shops" };
+import SyncStatus from "./SyncStatus.jsx";
 
 const navItems = [
   { label: "Dashboard", icon: LayoutDashboard, path: "/dashboard" },
@@ -234,6 +235,7 @@ export default function AppShell() {
         </header>
 
         <div className="flex-1">
+          <SyncStatus />
           <Outlet context={{ selectedShop, setSelectedShop, businessId }} />
         </div>
       </div>

@@ -1,4 +1,5 @@
 import React from "react";
+import { startSync } from "./lib/sync.js";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import App from "./App.jsx";
@@ -11,3 +12,5 @@ ReactDOM.createRoot(document.getElementById("root")).render(
     </BrowserRouter>
   </React.StrictMode>
 );
+
+startSync();

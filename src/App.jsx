@@ -17,6 +17,8 @@ import Team from "./pages/Team.jsx";
 import Workers from "./pages/Workers.jsx";
 import Settings from "./pages/Settings.jsx";
 
+import Sync from "./pages/Sync.jsx";
+
 export default function App() {
   return (
     <AuthProvider>
@@ -33,6 +35,8 @@ export default function App() {
             </ProtectedRoute>
           }
         />
+        {/* Outside the shell so a new phone can restore before it has a business */}
+        <Route path="/sync" element={<ProtectedRoute><Sync /></ProtectedRoute>} />
         <Route path="/tutorial" element={<Tutorial />} />
 
         {/* Every route below shares one persistent shell and requires login. */}

@@ -145,6 +145,7 @@ export default function Onboarding() {
           )}
         </div>
       </div>
+      <a href="/sync" className="fixed bottom-4 inset-x-0 text-center text-xs font-medium text-blue-600">Restore from cloud backup</a>
     </div>
   );
 }
