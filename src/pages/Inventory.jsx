@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useOutletContext } from "react-router-dom";
 import {
   Package, Plus, ChevronDown, ChevronRight, AlertTriangle, Boxes,
-  Banknote, Landmark, X, Layers, AlertCircle
+  X, Layers, AlertCircle
 } from "lucide-react";
 import { api } from "../lib/api.js";
 
@@ -20,13 +20,6 @@ const naira = (n) => "₦" + Math.round(n).toLocaleString("en-NG");
 function stockOf(product) {
   return (product.purchase_lots || []).reduce((s, l) => s + Number(l.remaining_quantity), 0);
 }
-function valueOf(product) {
-  return (product.purchase_lots || []).reduce(
-    (s, l) => s + (Number(l.remaining_quantity) / Number(l.quantity || 1)) * Number(l.total_cost),
-    0
-  );
-}
-
 export default function Inventory() {
   const { selectedShop } = useOutletContext();
   const shopId = selectedShop?.id !== "all" ? selectedShop?.id : null;
@@ -38,7 +31,7 @@ export default function Inventory() {
   const [expanded, setExpanded] = useState(null);
   const [saving, setSaving] = useState(false);
 
-  const [purchase, setPurchase] = useState({ productId: "", qty: "", cost: "", channel: "cash" });
+  const [purchase, setPurchase] = useState({ productId: "", qty: "" });
   const [returnModal, setReturnModal] = useState(null); // the lot being returned
   const [returnQty, setReturnQty] = useState("");
   const [returnReason, setReturnReason] = useState("");
@@ -126,7 +119,7 @@ export default function Inventory() {
   };
 
   const addLot = async () => {
-    if (!purchase.productId || !purchase.qty || !purchase.cost) return;
+    if (!purchase.productId || !purchase.qty) return;
     setSaving(true);
     setError("");
     try {
@@ -134,12 +127,10 @@ export default function Inventory() {
         shopId,
         productId: purchase.productId,
         quantity: Number(purchase.qty),
-        totalCost: Number(purchase.cost),
-        channel: purchase.channel.toUpperCase(),
         purchaseDate: new Date().toISOString(),
       });
       setSaving(false);
-      setPurchase({ productId: "", qty: "", cost: "", channel: "cash" });
+      setPurchase({ productId: "", qty: "" });
       setTab("stock");
       refresh();
     } catch (err) {
@@ -252,7 +243,7 @@ export default function Inventory() {
                       </span>
                       <div className="text-left">
                         <p className="text-[13.5px] font-semibold text-slate-900">{p.name}</p>
-                        <p className="text-[11px] text-slate-400">{p.costing_method.replace("_", " ")} · {(p.purchase_lots || []).length} lot{(p.purchase_lots || []).length === 1 ? "" : "s"}</p>
+                        <p className="text-[11px] text-slate-400">{(p.purchase_lots || []).length} lot{(p.purchase_lots || []).length === 1 ? "" : "s"}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -260,8 +251,7 @@ export default function Inventory() {
                         <p className={`text-[13px] font-semibold tabular-nums ${low ? "text-amber-600" : "text-slate-900"}`}>
                           {stock} {p.base_unit}{stock === 1 ? "" : "s"}
                         </p>
-                        <p className="text-[11px] text-slate-400">{naira(valueOf(p))} value</p>
-                      </div>
+                                              </div>
                       {isOpen ? <ChevronDown size={16} className="text-slate-400" /> : <ChevronRight size={16} className="text-slate-400" />}
                     </div>
                   </button>
@@ -302,10 +292,8 @@ export default function Inventory() {
                           <div key={l.id} className="flex items-center justify-between text-[12px]">
                             <span className="flex items-center gap-1.5 text-slate-500">
                               <Layers size={12} /> {new Date(l.purchase_date).toISOString().slice(0, 10)} · {l.remaining_quantity}/{l.quantity} left
-                              {l.channel === "CASH" ? <Banknote size={11} className="text-slate-300" /> : <Landmark size={11} className="text-slate-300" />}
                             </span>
                             <div className="flex items-center gap-2">
-                              <span className="font-medium tabular-nums text-slate-700">{naira(l.total_cost)}</span>
                               {Number(l.remaining_quantity) > 0 && (
                                 <button
                                   onClick={() => setReturnModal(l)}
@@ -354,8 +342,7 @@ export default function Inventory() {
                   ))}
                 </select>
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
+              <div>
                   <label className="text-[11px] font-medium text-slate-500 block mb-1">Quantity bought</label>
                   <input
                     type="number"
@@ -365,38 +352,6 @@ export default function Inventory() {
                     className="w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none"
                     style={{ borderColor: C.border }}
                   />
-                </div>
-                <div>
-                  <label className="text-[11px] font-medium text-slate-500 block mb-1">Total cost</label>
-                  <div className="relative">
-                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400">₦</span>
-                    <input
-                      type="number"
-                      value={purchase.cost}
-                      onChange={(e) => setPurchase({ ...purchase, cost: e.target.value })}
-                      placeholder="15,000"
-                      className="w-full rounded-xl border pl-7 pr-3.5 py-2.5 text-sm outline-none"
-                      style={{ borderColor: C.border }}
-                    />
-                  </div>
-                </div>
-              </div>
-              <div>
-                <label className="text-[11px] font-medium text-slate-500 block mb-2">Paid via</label>
-                <div className="grid grid-cols-2 gap-2">
-                  {[{ key: "cash", label: "Cash", icon: Banknote }, { key: "bank", label: "Bank", icon: Landmark }].map((m) => (
-                    <button
-                      key={m.key}
-                      onClick={() => setPurchase({ ...purchase, channel: m.key })}
-                      className={`flex items-center justify-center gap-1.5 rounded-xl border py-2.5 text-[12px] font-medium ${
-                        purchase.channel === m.key ? "border-blue-500 bg-blue-50 text-blue-600" : "text-slate-500"
-                      }`}
-                      style={{ borderColor: purchase.channel === m.key ? C.primary : C.border }}
-                    >
-                      <m.icon size={13} /> {m.label}
-                    </button>
-                  ))}
-                </div>
               </div>
               <button
                 onClick={addLot}
@@ -436,19 +391,7 @@ export default function Inventory() {
                     style={{ borderColor: C.border }}
                   />
                 </div>
-                <div>
-                  <label className="text-[11px] font-medium text-slate-500 block mb-1">Costing method</label>
-                  <select
-                    value={newProduct.costingMethod}
-                    onChange={(e) => setNewProduct({ ...newProduct, costingMethod: e.target.value })}
-                    className="w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none bg-white"
-                    style={{ borderColor: C.border }}
-                  >
-                    <option value="FIFO">FIFO</option>
-                    <option value="LIFO">LIFO</option>
-                    <option value="WEIGHTED_AVG">Weighted Avg</option>
-                  </select>
-                </div>
+                
               </div>
 
               <div>

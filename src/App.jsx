@@ -9,9 +9,7 @@ import AppShell from "./components/AppShell.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
 import POS from "./pages/POS.jsx";
 import Inventory from "./pages/Inventory.jsx";
-import CapitalCashBook from "./pages/CapitalCashBook.jsx";
 import Customers from "./pages/Customers.jsx";
-import Suppliers from "./pages/Suppliers.jsx";
 import Reports from "./pages/Reports.jsx";
 import Expenses from "./pages/Expenses.jsx";
 import Invoices from "./pages/Invoices.jsx";
@@ -47,9 +45,7 @@ export default function App() {
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/pos" element={<POS />} />
           <Route path="/inventory" element={<Inventory />} />
-          <Route path="/capital" element={<CapitalCashBook />} />
           <Route path="/customers" element={<Customers />} />
-          <Route path="/suppliers" element={<Suppliers />} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/expenses" element={<Expenses />} />
           <Route path="/invoices" element={<Invoices />} />

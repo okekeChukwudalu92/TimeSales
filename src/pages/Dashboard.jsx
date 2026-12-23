@@ -4,10 +4,6 @@ import {
   Plus, TrendingUp, Wallet, Landmark,
   Boxes, AlertTriangle, ArrowDownRight, ArrowUpRight, ChevronRight, Receipt, AlertCircle
 } from "lucide-react";
-import {
-  AreaChart, Area, BarChart, Bar, XAxis, YAxis, Tooltip,
-  ResponsiveContainer, CartesianGrid
-} from "recharts";
 import { api } from "../lib/api.js";
 
 // ---------- tokens ----------
@@ -29,15 +25,6 @@ const naira = (n) => "₦" + Math.round(n).toLocaleString("en-NG");
 
 // Sample weekly trend — no backend endpoint returns a daily time-series yet,
 // only period totals. Flagged clearly rather than presented as real.
-const sampleTrend = [
-  { d: "Mon", revenue: 182000, expenses: 64000 },
-  { d: "Tue", revenue: 145000, expenses: 51000 },
-  { d: "Wed", revenue: 221000, expenses: 73000 },
-  { d: "Thu", revenue: 198000, expenses: 68000 },
-  { d: "Fri", revenue: 267000, expenses: 82000 },
-  { d: "Sat", revenue: 312000, expenses: 91000 },
-  { d: "Sun", revenue: 204000, expenses: 58000 },
-];
 
 // ---------- graph-paper texture (ledger motif) ----------
 const GraphPaper = ({ className = "" }) => (
@@ -71,21 +58,6 @@ function StatCard({ label, value, icon: Icon, accent, i }) {
   );
 }
 
-function CustomTooltip({ active, payload, label }) {
-  if (!active || !payload?.length) return null;
-  return (
-    <div className="rounded-lg bg-slate-900 text-white text-xs px-3 py-2 shadow-lg">
-      <div className="font-medium mb-1">{label}</div>
-      {payload.map((p) => (
-        <div key={p.dataKey} className="flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full" style={{ backgroundColor: p.color }} />
-          <span className="text-slate-300 capitalize">{p.dataKey}</span>
-          <span className="font-medium tabular-nums ml-auto">{naira(p.value)}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 export default function Dashboard() {
   const [tab, setTab] = useState("stock");
@@ -96,9 +68,6 @@ export default function Dashboard() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [trading, setTrading] = useState(null);
-  const [pnl, setPnl] = useState(null);
-  const [balanceSheet, setBalanceSheet] = useState(null);
   const [products, setProducts] = useState([]);
   const [sales, setSales] = useState([]);
 
@@ -112,27 +81,15 @@ export default function Dashboard() {
     if (!isAllShops && !shopId) return;
 
     setLoading(true);
-    const now = new Date().toISOString();
-    const startOfToday = new Date();
-    startOfToday.setHours(0, 0, 0, 0);
-    const start = startOfToday.toISOString();
 
     const scopeParam = isAllShops ? `businessId=${businessId}` : `shopId=${shopId}`;
-    const prefix = isAllShops ? '/reports/business' : '/reports';
-    const bsQuery = isAllShops ? `${scopeParam}&asOf=${now}` : `${scopeParam}&asOf=${now}`;
 
     Promise.all([
-      api.get(`${prefix}/trading-account?${scopeParam}&start=${start}&end=${now}`),
-      api.get(`${prefix}/profit-and-loss?${scopeParam}&start=${start}&end=${now}`),
-      api.get(`${prefix}/balance-sheet?${bsQuery}`),
       api.get(`/products?${scopeParam}`),
       api.get(`/sales?${scopeParam}`),
     ])
-      .then(([tradingData, pnlData, bsData, productsData, salesData]) => {
+      .then(([productsData, salesData]) => {
         setLoading(false);
-        setTrading(tradingData);
-        setPnl(pnlData);
-        setBalanceSheet(bsData);
         setProducts(productsData || []);
         setSales(salesData || []);
       })
@@ -152,7 +109,7 @@ export default function Dashboard() {
     );
   }
 
-  if (loading || !trading || !pnl || !balanceSheet) {
+  if (loading) {
     return (
       <div className="w-full flex items-center justify-center py-24 px-4">
         {error ? (
@@ -167,15 +124,12 @@ export default function Dashboard() {
     );
   }
 
+  const today = new Date().toDateString();
+  const todays = sales.filter((s) => new Date(s.created_at).toDateString() === today);
+  const total = (list) => list.reduce((sum, s) => sum + Number(s.total_amount), 0);
   const stats = [
-    { label: "Today's Sales", value: trading.totalSales, icon: TrendingUp, accent: C.primary },
-    { label: "Today's Profit", value: pnl.netProfit, icon: Wallet, accent: C.success },
-    { label: "Today's Expenses", value: pnl.totalExpenses, icon: Receipt, accent: C.warning },
-    { label: "Cash on Hand", value: balanceSheet.cash, icon: Landmark, accent: C.primary },
-    { label: "Bank Balance", value: balanceSheet.bank, icon: Landmark, accent: C.primary },
-    { label: "Inventory Value", value: balanceSheet.inventoryValue, icon: Boxes, accent: C.dark },
-    { label: "Outstanding Debt", value: balanceSheet.customerDebtOwed, icon: ArrowDownRight, accent: C.danger },
-    { label: "Owed to Suppliers", value: balanceSheet.liabilities, icon: ArrowUpRight, accent: C.warning },
+    { label: "All-time Sales", value: total(sales), icon: TrendingUp, accent: C.primary },
+    { label: "Credit Sales Today", value: total(todays.filter((s) => s.channel === "CREDIT")), icon: ArrowDownRight, accent: C.danger },
   ];
 
   const lowStock = products
@@ -209,21 +163,9 @@ export default function Dashboard() {
                 {isAllShops ? "Here's your business today (all shops combined)" : `Here's ${selectedShop.name} today`}
               </p>
               <p className="mt-1 text-white text-3xl lg:text-4xl font-semibold tabular-nums tracking-tight">
-                {naira(trading.totalSales)}
+                {naira(total(todays))}
                 <span className="text-blue-200 text-base font-medium ml-2">sold so far</span>
               </p>
-              <div className="mt-4 flex flex-wrap gap-2">
-                {[
-                  { l: "Profit", v: pnl.netProfit },
-                  { l: "Expenses", v: pnl.totalExpenses },
-                  { l: "Cash balance", v: balanceSheet.cash },
-                ].map((c) => (
-                  <div key={c.l} className="rounded-xl px-3 py-1.5 bg-white/10 border border-white/15">
-                    <span className="text-blue-100 text-[11px] block leading-tight">{c.l}</span>
-                    <span className="text-white text-sm font-semibold tabular-nums">{naira(c.v)}</span>
-                  </div>
-                ))}
-              </div>
             </div>
             <button onClick={() => navigate("/pos")} className="flex items-center justify-center gap-2 bg-white text-blue-600 font-semibold text-sm rounded-xl px-4 py-3 hover:bg-blue-50 shrink-0">
               <Plus size={17} strokeWidth={2.5} />
@@ -233,44 +175,14 @@ export default function Dashboard() {
         </div>
 
         {/* Stat grid */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 gap-3">
           {stats.map((s, i) => (
             <StatCard key={s.label} {...s} i={i} />
           ))}
         </div>
 
         {/* Charts + side panel */}
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
-          {/* Revenue chart */}
-          <div className="xl:col-span-2 rounded-2xl bg-white border p-5" style={{ borderColor: C.border, boxShadow: "0 1px 2px rgba(15,23,42,0.04), 0 4px 12px rgba(15,23,42,0.04)" }}>
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h3 className="text-sm font-semibold text-slate-900">Revenue vs Expenses</h3>
-                <p className="text-xs text-slate-400">Sample trend — daily breakdown isn't available from the backend yet</p>
-              </div>
-              <div className="flex items-center gap-3 text-xs text-slate-500">
-                <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ backgroundColor: C.primary }} />Revenue</span>
-                <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ backgroundColor: C.warning }} />Expenses</span>
-              </div>
-            </div>
-            <ResponsiveContainer width="100%" height={230}>
-              <AreaChart data={sampleTrend} margin={{ left: -18, right: 8 }}>
-                <defs>
-                  <linearGradient id="rev" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={C.primary} stopOpacity={0.22} />
-                    <stop offset="100%" stopColor={C.primary} stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#EEF2F7" vertical={false} />
-                <XAxis dataKey="d" tick={{ fontSize: 12, fill: C.textSub }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 12, fill: C.textSub }} axisLine={false} tickLine={false} tickFormatter={(v) => `₦${v / 1000}k`} />
-                <Tooltip content={<CustomTooltip />} />
-                <Area type="monotone" dataKey="revenue" stroke={C.primary} strokeWidth={2.5} fill="url(#rev)" />
-                <Area type="monotone" dataKey="expenses" stroke={C.warning} strokeWidth={2} fillOpacity={0} strokeDasharray="4 3" />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-
+        <div className="grid grid-cols-1 gap-4">
           {/* Tabbed side panel */}
           <div className="rounded-2xl bg-white border p-5 flex flex-col" style={{ borderColor: C.border, boxShadow: "0 1px 2px rgba(15,23,42,0.04), 0 4px 12px rgba(15,23,42,0.04)" }}>
             <div className="flex gap-1 mb-4 flex-wrap">

@@ -368,14 +368,13 @@ function handle(db, uid, method, parts, q, b) {
   }
 
   if (root === "purchase-lots") {
-    need(b.shopId && b.productId && b.channel, "shopId, productId and channel are required");
+    need(b.shopId && b.productId, "shopId and productId are required");
     allow(db, uid, b.shopId, MANAGE);
     need(find(db, "products", b.productId).shop_id === b.shopId, "Product not found in this shop");
     const quantity = positive(b.quantity, "Quantity");
-    need(Number(b.totalCost) >= 0, "Total cost cannot be negative");
     return insert(db, "purchase_lots", {
       shop_id: b.shopId, product_id: b.productId, quantity, remaining_quantity: quantity,
-      total_cost: Number(b.totalCost), channel: b.channel, purchase_date: b.purchaseDate || now(),
+      total_cost: 0, channel: null, purchase_date: b.purchaseDate || now(),
     });
   }
 
