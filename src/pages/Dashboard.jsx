@@ -126,7 +126,7 @@ export default function Dashboard() {
 
   const today = new Date().toDateString();
   const todays = sales.filter((s) => new Date(s.created_at).toDateString() === today);
-  const total = (list) => list.reduce((sum, s) => sum + Number(s.total_amount), 0);
+  const total = (list) => list.reduce((sum, s) => sum + Number(s.net_amount), 0);
   const stats = [
     { label: "All-time Sales", value: total(sales), icon: TrendingUp, accent: C.primary },
     { label: "Credit Sales Today", value: total(todays.filter((s) => s.channel === "CREDIT")), icon: ArrowDownRight, accent: C.danger },
@@ -143,7 +143,7 @@ export default function Dashboard() {
 
   const latestSales = sales.slice(0, 6).map((s) => ({
     who: s.customers?.name || "Walk-in customer",
-    amount: Number(s.total_amount),
+    amount: Number(s.net_amount),
     method: s.channel,
     time: new Date(s.created_at).toLocaleString("en-NG", { hour: "numeric", minute: "2-digit", day: "numeric", month: "short" }),
   }));

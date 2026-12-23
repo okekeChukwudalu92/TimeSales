@@ -100,7 +100,12 @@ function createSale(db, uid, b) {
   const discount = num(b.discountAmount);
   need(discount >= 0, "Discount cannot be negative");
 
+  const worker = b.workerId ? find(db, "workers", b.workerId) : null;
+  need(worker ? worker.shop_id === shopId && worker.active : !db.workers.some((w) => w.shop_id === shopId && w.active),
+    "Pick the worker for this sale");
+
   const sale = insert(db, "sales", {
+    worker_id: worker?.id || null, worker_name: worker?.name || null,
     shop_id: shopId, customer_id: customerId || null, channel,
     status: b.status || "COMPLETE", discount_amount: discount,
   });
@@ -152,7 +157,8 @@ function saleReturn(db, uid, b) {
     find(db, "purchase_lots", used.lotId).remaining_quantity += quantityRestocked;
     return { lotId: used.lotId, quantityRestocked };
   });
-  const amount = money(line.unit_price * qty);
+  const paidShare = sale.total_amount / (sale.total_amount + num(sale.discount_amount) || 1);
+  const amount = money(line.unit_price * qty * paidShare);
   const row = insert(db, "sale_returns", {
     shop_id: sale.shop_id, sale_line_id: line.id, quantity_returned: qty, amount_returned: amount,
     cogs_returned: money(sum(line.lots_costed, (l) => l.cost) * share),
@@ -219,6 +225,17 @@ function trading(db, ids, start, end) {
   return { totalSales, totalCOGS, grossProfit: money(totalSales - totalCOGS) };
 }
 
+// A sale's lines with how much of each came back, and its value after returns
+function withReturns(db, sale) {
+  let refunded = 0;
+  const sale_lines = db.sale_lines.filter((l) => l.sale_id === sale.id).map((line) => {
+    const back = db.sale_returns.filter((r) => r.sale_line_id === line.id);
+    refunded += sum(back, (r) => r.amount_returned);
+    return { ...line, returned: sum(back, (r) => r.quantity_returned) };
+  });
+  return { sale_lines, net_amount: money(sale.total_amount - refunded) };
+}
+
 const balanceOf = (entries) => money(sum(entries, (e) => (e.type === "CHARGE" ? e.amount : -e.amount)));
 
 function report(db, uid, name, q) {
@@ -265,6 +282,20 @@ const invoiceView = (inv) => ({
   effectiveStatus: inv.status === "PAID" ? "paid"
     : new Date(inv.due_date) < new Date(new Date().toDateString()) ? "overdue" : "pending",
 });
+
+// Sales per worker, net of returns. Removed workers are hidden but keep their history.
+function workerStats(db, ids) {
+  const today = new Date().toDateString();
+  const value = (s) => withReturns(db, s).net_amount;
+  return inScope(db, "workers", ids).filter((w) => w.active).map((w) => {
+    const sales = db.sales.filter((s) => s.worker_id === w.id);
+    const todays = sales.filter((s) => new Date(s.created_at).toDateString() === today);
+    return {
+      ...w, count: sales.length, total: money(sum(sales, value)),
+      todayCount: todays.length, todayTotal: money(sum(todays, value)),
+    };
+  }).sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
+}
 
 // Simple "list by shop" and "create" resources
 const RESOURCES = {
@@ -382,9 +413,21 @@ function handle(db, uid, method, parts, q, b) {
     if (!get) return createSale(db, uid, b);
     return inScope(db, "sales", scope(db, uid, q)).sort(by("created_at", -1)).map((s) => ({
       ...s,
-      sale_lines: db.sale_lines.filter((l) => l.sale_id === s.id),
+      ...withReturns(db, s),
       customers: db.customers.find((c) => c.id === s.customer_id) || null,
     }));
+  }
+
+  if (root === "workers") {
+    if (get) return workerStats(db, scope(db, uid, q));
+    if (sub === "remove") {
+      const worker = find(db, "workers", id);
+      allow(db, uid, worker.shop_id, MANAGE);
+      return Object.assign(worker, { active: false });
+    }
+    need(b.shopId && b.name?.trim(), "Enter the worker's name");
+    allow(db, uid, b.shopId, MANAGE);
+    return insert(db, "workers", { shop_id: b.shopId, name: b.name.trim(), active: true });
   }
 
   if (root === "returns") return id === "sale" ? saleReturn(db, uid, b) : purchaseReturn(db, uid, b);
