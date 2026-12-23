@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { useOutletContext } from "react-router-dom";
-import { BarChart3, TrendingUp, Scale, Clock, AlertTriangle, AlertCircle } from "lucide-react";
+import { BarChart3, TrendingUp, Clock, AlertTriangle, AlertCircle } from "lucide-react";
 import { api } from "../lib/api.js";
 
 const C = { primary: "#2563EB", success: "#22C55E", warning: "#F59E0B", danger: "#EF4444", bg: "#F8FAFC", border: "#E2E8F0" };
@@ -19,42 +19,24 @@ export default function Reports() {
   const isAllShops = selectedShop?.id === "all";
   const shopId = !isAllShops ? selectedShop?.id : null;
 
-  const [tab, setTab] = useState("trading");
+  const [tab, setTab] = useState("sales");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [trading, setTrading] = useState(null);
-  const [pnl, setPnl] = useState(null);
-  const [balanceSheet, setBalanceSheet] = useState(null);
+  const [sales, setSales] = useState([]);
   const [aging, setAging] = useState([]);
-  const [capitalNet, setCapitalNet] = useState(0);
 
   const refresh = useCallback(() => {
     if (isAllShops && !businessId) return;
     if (!isAllShops && !shopId) return;
     setLoading(true);
-    const now = new Date().toISOString();
-
     const scopeParam = isAllShops ? `businessId=${businessId}` : `shopId=${shopId}`;
-    const prefix = isAllShops ? '/reports/business' : '/reports';
+    const prefix = isAllShops ? "/reports/business" : "/reports";
 
-    Promise.all([
-      api.get(`${prefix}/trading-account?${scopeParam}&start=${EPOCH}&end=${now}`),
-      api.get(`${prefix}/profit-and-loss?${scopeParam}&start=${EPOCH}&end=${now}`),
-      api.get(`${prefix}/balance-sheet?${scopeParam}&asOf=${now}`),
-      api.get(`${prefix}/inventory-aging?${scopeParam}`),
-      api.get(`/capital?${scopeParam}`),
-    ])
-      .then(([tradingData, pnlData, bsData, agingData, capitalData]) => {
+    Promise.all([api.get(`/sales?${scopeParam}`), api.get(`${prefix}/inventory-aging?${scopeParam}`)])
+      .then(([salesData, agingData]) => {
         setLoading(false);
-        setTrading(tradingData);
-        setPnl(pnlData);
-        setBalanceSheet(bsData);
-        setAging(agingData || []);
-        const net = (capitalData || []).reduce(
-          (s, e) => s + (e.direction === "IN" ? Number(e.amount) : -Number(e.amount)),
-          0
-        );
-        setCapitalNet(net);
+        setSales(salesData);
+        setAging(agingData);
       })
       .catch((err) => {
         setLoading(false);
@@ -72,7 +54,7 @@ export default function Reports() {
     );
   }
 
-  if (loading || !trading || !pnl || !balanceSheet) {
+  if (loading || error) {
     return (
       <div className="w-full flex items-center justify-center py-24 px-4" style={{ fontFamily: "Inter, sans-serif" }}>
         {error ? (
@@ -87,7 +69,8 @@ export default function Reports() {
     );
   }
 
-  const reconciled = capitalNet + pnl.netProfit;
+  const totalFor = (channel) =>
+    sales.filter((s) => !channel || s.channel === channel).reduce((sum, s) => sum + Number(s.total_amount), 0);
 
   return (
     <div className="w-full" style={{ backgroundColor: C.bg, fontFamily: "Inter, sans-serif" }}>
@@ -97,8 +80,7 @@ export default function Reports() {
 
         <div className="flex gap-1 mb-5 bg-slate-100 rounded-xl p-1 w-fit flex-wrap">
           {[
-            { key: "trading", label: "Trading Account", icon: TrendingUp },
-            { key: "balance", label: "Balance Sheet", icon: Scale },
+            { key: "sales", label: "Sales", icon: TrendingUp },
             { key: "aging", label: "Inventory Aging", icon: Clock },
           ].map((t) => (
             <button
@@ -111,53 +93,13 @@ export default function Reports() {
           ))}
         </div>
 
-        {tab === "trading" && (
-          <div className="rounded-2xl bg-white border p-5" style={{ borderColor: C.border, boxShadow: "0 1px 2px rgba(15,23,42,0.04)" }}>
-            <h3 className="text-sm font-semibold text-slate-900 mb-4">Trading Account & P&L</h3>
-            <div className="space-y-3">
-              <Row label="Sales" value={trading.totalSales} />
-              <Row label="Cost of Goods Sold" value={-trading.totalCOGS} negative />
-              <Divider />
-              <Row label="Gross Profit" value={trading.grossProfit} bold />
-              <Row label="Expenses" value={-pnl.totalExpenses} negative />
-              <Divider />
-              <Row label="Net Profit" value={pnl.netProfit} bold big color={pnl.netProfit >= 0 ? C.success : C.danger} />
-            </div>
-          </div>
-        )}
-
-        {tab === "balance" && (
-          <div className="space-y-4">
-            <div className="rounded-2xl bg-white border p-5" style={{ borderColor: C.border, boxShadow: "0 1px 2px rgba(15,23,42,0.04)" }}>
-              <h3 className="text-sm font-semibold text-slate-900 mb-1">Balance Sheet</h3>
-              <p className="text-[11px] text-slate-400 mb-4">Snapshot as of today</p>
-
-              <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wide mb-2">Assets</p>
-              <div className="space-y-2 mb-4">
-                <Row label="Cash on Hand" value={balanceSheet.cash} small />
-                <Row label="Bank Balance" value={balanceSheet.bank} small />
-                <Row label="Inventory (at cost)" value={balanceSheet.inventoryValue} small />
-                <Row label="Owed by Customers" value={balanceSheet.customerDebtOwed} small />
-              </div>
-              <Divider />
-              <Row label="Total Assets" value={balanceSheet.assets} bold />
-
-              <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wide mt-4 mb-2">Liabilities</p>
-              <Row label="Owed to Suppliers" value={balanceSheet.liabilities} small />
-              <Divider />
-              <Row label="Total Liabilities" value={balanceSheet.liabilities} bold />
-
-              <Divider />
-              <Row label="Equity (Assets − Liabilities)" value={balanceSheet.equity} bold big color={C.primary} />
-            </div>
-
-            <div className="rounded-2xl bg-blue-50 border border-blue-100 p-4">
-              <p className="text-[12px] text-blue-700 leading-relaxed">
-                Reconciliation check: net capital contributed ({naira(capitalNet)}) + net profit
-                ({naira(pnl.netProfit)}) = <span className="font-semibold">{naira(reconciled)}</span>.
-                {" "}This should match Equity above{Math.abs(balanceSheet.equity - reconciled) < 1 ? " — it does." : `; currently off by ${naira(Math.abs(balanceSheet.equity - reconciled))}, worth checking for an unrecorded entry.`}
-              </p>
-            </div>
+        {tab === "sales" && (
+          <div className="rounded-2xl bg-white border p-5 space-y-3" style={{ borderColor: C.border }}>
+            <Row label="Cash" value={totalFor("CASH")} />
+            <Row label="Bank" value={totalFor("BANK")} />
+            <Row label="Credit" value={totalFor("CREDIT")} />
+            <Divider />
+            <Row label="Total sales (before returns)" value={totalFor()} bold big />
           </div>
         )}
 
@@ -184,7 +126,7 @@ export default function Reports() {
               );
             })}
             <p className="text-[11px] text-slate-400 text-center pt-2 px-4">
-              Flags stock that's been sitting for a while — money tied up in something that isn't converting to cash.
+              Flags stock that's been sitting for a while — it isn't selling.
             </p>
           </div>
         )}

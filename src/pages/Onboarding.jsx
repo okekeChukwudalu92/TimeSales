@@ -10,7 +10,7 @@ export default function Onboarding() {
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
   const [business, setBusiness] = useState({ name: "", currency: currencies[0] });
-  const [shop, setShop] = useState({ name: "", capital: "" });
+  const [shop, setShop] = useState({ name: "" });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -25,23 +25,13 @@ export default function Onboarding() {
     setLoading(true);
 
     try {
-      const { business_id, shop_id } = await api.post("/businesses", {
+      const { business_id } = await api.post("/businesses", {
         businessName: business.name,
         shopName: shop.name,
       });
 
       const currencyCode = business.currency.slice(0, 3);
       await api.patch(`/businesses/${business_id}`, { currency: currencyCode });
-
-      if (shop.capital) {
-        await api.post("/capital", {
-          shopId: shop_id,
-          direction: "IN",
-          amount: Number(shop.capital),
-          channel: "CASH",
-          note: "Opening capital",
-        });
-      }
 
       setLoading(false);
       navigate("/dashboard");
@@ -138,18 +128,6 @@ export default function Onboarding() {
                 className="w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none mb-4"
                 style={{ borderColor: C.border }}
               />
-              <label className="text-[11px] font-medium text-slate-500 block mb-1">Opening capital</label>
-              <div className="relative mb-6">
-                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400">₦</span>
-                <input
-                  type="number"
-                  value={shop.capital}
-                  onChange={(e) => setShop({ ...shop, capital: e.target.value })}
-                  placeholder="1,000,000"
-                  className="w-full rounded-xl border pl-7 pr-3.5 py-2.5 text-sm outline-none"
-                  style={{ borderColor: C.border }}
-                />
-              </div>
               <div className="flex gap-2">
                 <button onClick={() => setStep(1)} className="rounded-xl py-3 px-4 text-sm font-medium text-slate-500 border" style={{ borderColor: C.border }}>
                   Back
