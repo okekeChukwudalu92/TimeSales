@@ -24,7 +24,8 @@ const navItems = [
   { label: "Sales", icon: TrendingUp, path: "/sales" },
   { label: "Invoices", icon: FileText, path: "/invoices" },
   { label: "Customers", icon: Users, path: "/customers" },
-  { label: "Products", icon: Package, path: "/inventory" },
+  { label: "Inventory", icon: Package, path: "/inventory" },
+  { label: "Purchases", icon: ShoppingBag, path: "/inventory?tab=purchase" },
   { label: "Reports", icon: BarChart3, path: "/reports" },
   { label: "Workers", icon: Users, path: "/workers" },
   { label: "Team", icon: UserCog, path: "/team" },
@@ -242,7 +243,7 @@ export default function AppShell() {
         {[
           { icon: LayoutDashboard, label: "Home", path: "/dashboard" },
           { icon: ShoppingCart, label: "Sales", path: "/sales" },
-          { icon: Package, label: "Products", path: "/inventory" },
+          { icon: Package, label: "Stock", path: "/inventory" },
           { icon: BarChart3, label: "Reports", path: "/reports" },
           { icon: Settings, label: "Settings", path: "/settings" },
         ].map((item) => {

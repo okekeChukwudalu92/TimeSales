@@ -1,6 +1,6 @@
 import { TRACK_STOCK } from "../lib/features.js";
 import { useState, useEffect, useCallback } from "react";
-import { useOutletContext } from "react-router-dom";
+import { useOutletContext, useLocation } from "react-router-dom";
 import {
   Package, Plus, ChevronDown, ChevronRight, AlertTriangle, Boxes,
   X, Layers, AlertCircle
@@ -28,7 +28,10 @@ export default function Inventory() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const { search } = useLocation();
   const [tab, setTab] = useState("stock");
+  // the Purchases menu item opens straight onto Log Purchase
+  useEffect(() => { setTab(new URLSearchParams(search).get("tab") || "stock"); }, [search]);
   const [expanded, setExpanded] = useState(null);
   const [saving, setSaving] = useState(false);
 
