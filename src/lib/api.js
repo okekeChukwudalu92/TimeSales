@@ -479,8 +479,8 @@ function handle(db, uid, method, parts, q, b) {
 }
 
 async function currentUser() {
-  const { data } = await supabase.auth.getSession();
-  const user = data.session?.user ?? cachedUser(); // offline, the login may not refresh
+  // the saved user first: asking the server can hang on a weak network
+  const user = cachedUser() ?? (await supabase.auth.getSession()).data.session?.user; // offline, the login may not refresh
   need(user, "Please log in again.");
   return user;
 }
@@ -524,13 +524,15 @@ function apply(db, user, change) {
 
 // Server copy (if reachable, else the one on this phone) plus waiting changes
 async function view(user) {
-  try {
-    const store = await fetchStore();
+  const refresh = fetchStore().then((store) => {
     const cache = readCache(user.id);
-    writeCache(user.id, { pending: [], failed: [], ...cache, base: store?.data ?? null });
-  } catch (err) {
-    if (!readCache(user.id)) throw err;
-  }
+    if (cache && (store?.version ?? 0) < (cache.version ?? 0)) return; // a late, older reply
+    writeCache(user.id, { pending: [], failed: [], ...cache, base: store?.data ?? null, version: store?.version });
+  });
+  // With a copy on the phone, don't keep the person waiting on a weak network
+  if (readCache(user.id)) {
+    await Promise.race([refresh.catch(() => {}), new Promise((done) => setTimeout(done, 2500))]);
+  } else await refresh;
   const { base, pending } = readCache(user.id);
   let db = withUser(structuredClone(base) ?? {}, user);
   for (const change of pending) {
@@ -567,6 +569,7 @@ export async function upload() {
     const cache = readCache(user.id); // may have grown while uploading
     writeCache(user.id, {
       base: db,
+      version: store.version + 1,
       pending: cache.pending.filter((c) => !sent.has(c.key)),
       failed: [...(cache.failed || []), ...failed],
     });
