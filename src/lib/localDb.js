@@ -22,8 +22,25 @@ export function readPhoneRecords() {
 export const newId = () =>
   globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
+// While a change is being recorded or replayed, its ids and time are fixed, so
+// replaying it on the server copy produces exactly the same records.
+let op = null;
+export function during(current, fn) {
+  op = current;
+  let used = 0;
+  const nextId = () => (op.ids[used] ??= newId(), op.ids[used++]);
+  op.next = nextId;
+  try {
+    return fn();
+  } finally {
+    delete op.next;
+    op = null;
+  }
+}
+export const now = () => op?.at ?? new Date().toISOString();
+
 export function insert(db, table, row) {
-  const full = { id: newId(), created_at: new Date().toISOString(), ...row };
+  const full = { id: op ? op.next() : newId(), created_at: now(), ...row };
   db[table].push(full);
   return full;
 }

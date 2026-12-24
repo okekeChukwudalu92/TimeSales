@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { supabase } from "../lib/supabase.js";
+import { USER_KEY, cachedUser, readCache, notify } from "../lib/offline.js";
 
 const AuthContext = createContext(null);
 
@@ -8,18 +9,38 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
+    // Offline, the saved login can't refresh, so fall back to who was last here
+    const remembered = () => (cachedUser() ? { user: cachedUser() } : null);
+    const remember = (next) => {
+      localStorage.setItem(USER_KEY, JSON.stringify(next.user));
+      setSession(next);
+      notify();
+    };
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (data.session) remember(data.session);
+      else if (error || !navigator.onLine) setSession(remembered());
       setLoading(false);
     });
-    const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
+    const { data } = supabase.auth.onAuthStateChange((event, next) => {
+      if (next) remember(next);
+      else if (event === "SIGNED_OUT") {
+        localStorage.removeItem(USER_KEY);
+        setSession(null);
+      }
+    });
     return () => data.subscription.unsubscribe();
   }, []);
 
   const signUp = (email, password, name) =>
     supabase.auth.signUp({ email, password, options: { data: { name } } });
   const signIn = (email, password) => supabase.auth.signInWithPassword({ email, password });
-  const signOut = () => supabase.auth.signOut();
+  const signOut = async () => {
+    const waiting = session && readCache(session.user.id)?.pending.length;
+    if (waiting && !window.confirm(`${waiting} record(s) aren't uploaded yet. Log out anyway? They stay on this phone.`)) return;
+    await supabase.auth.signOut({ scope: "local" });
+    localStorage.removeItem(USER_KEY);
+    setSession(null);
+  };
 
   return (
     <AuthContext.Provider value={{ session, user: session?.user ?? null, loading, signUp, signIn, signOut }}>

@@ -1,7 +1,8 @@
 // Same interface the pages already use (api.get/post/patch). Each business is one
 // shared record in Supabase that every member's phone reads and updates. Business rules mirror the old
 // Postgres functions and row-level security policies.
-import { fill, insert, readPhoneRecords } from "./localDb.js";
+import { fill, insert, during, now, newId, readPhoneRecords } from "./localDb.js";
+import { cachedUser, readCache, writeCache, notify } from "./offline.js";
 import { supabase } from "./supabase.js";
 
 import { TRACK_STOCK } from "./features.js";
@@ -15,7 +16,6 @@ const need = (ok, msg) => ok || fail(msg);
 const positive = (v, label) => need(Number(v) > 0, `${label} must be greater than zero`) && Number(v);
 const by = (key, dir = 1) => (a, b) => dir * String(a[key]).localeCompare(String(b[key]));
 const find = (db, table, id) => db[table].find((r) => r.id === id) || fail("Record not found");
-const now = () => new Date().toISOString();
 
 // ---------- permissions ----------
 const ADMIN = ["Owner", "Admin"];
@@ -480,8 +480,9 @@ function handle(db, uid, method, parts, q, b) {
 
 async function currentUser() {
   const { data } = await supabase.auth.getSession();
-  need(data.session, "Please log in again.");
-  return data.session.user;
+  const user = data.session?.user ?? cachedUser(); // offline, the login may not refresh
+  need(user, "Please log in again.");
+  return user;
 }
 
 async function rpc(name, args) {
@@ -490,40 +491,133 @@ async function rpc(name, args) {
 }
 
 async function fetchStore() {
-  const { data, error } = await supabase.from("stores").select("id, data, version").maybeSingle();
+  need(navigator.onLine, "You're offline.");
+  const { data, error } = await supabase.from("stores").select("id, data, version")
+    .abortSignal(AbortSignal.timeout(8000)).maybeSingle();
   if (error) throw new Error("Couldn't reach the server. Check your internet.");
   return data;
 }
 
-// Runs the rules on a fresh copy, then saves only if nobody else saved in
-// between. If someone did, start again, so two phones can't sell the same item.
+async function saveStore(store, db) {
+  const { data, error } = await supabase.from("stores")
+    .update({ data: db, version: store.version + 1, updated_at: now() })
+    .eq("id", store.id).eq("version", store.version).select("version")
+    .abortSignal(AbortSignal.timeout(15000));
+  if (error) throw new Error("Couldn't save. Check your internet and try again.");
+  return data.length > 0;
+}
+
+function withUser(data, user) {
+  const db = fill(data);
+  if (!db.users.some((u) => u.id === user.id)) {
+    db.users.push({ id: user.id, email: user.email, name: user.user_metadata?.name || user.email });
+  }
+  return db;
+}
+
+// Applies one change to a copy, so a change that fails leaves nothing behind
+function apply(db, user, change) {
+  const next = structuredClone(db);
+  const result = during(change, () => handle(next, user.id, change.method, change.parts, change.query, change.body));
+  return { db: next, result };
+}
+
+// Server copy (if reachable, else the one on this phone) plus waiting changes
+async function view(user) {
+  try {
+    const store = await fetchStore();
+    const cache = readCache(user.id);
+    writeCache(user.id, { pending: [], failed: [], ...cache, base: store?.data ?? null });
+  } catch (err) {
+    if (!readCache(user.id)) throw err;
+  }
+  const { base, pending } = readCache(user.id);
+  let db = withUser(structuredClone(base) ?? {}, user);
+  for (const change of pending) {
+    if (landed(db, change)) continue; // never show a sale twice
+    try { db = apply(db, user, change).db; } catch { /* reported when uploading */ }
+  }
+  return db;
+}
+
+// Already on the server? (the upload worked but the reply got lost)
+const landed = (db, change) => change.ids.length > 0 &&
+  Object.values(db).some((rows) => rows.some((r) => r.id === change.ids[0]));
+
+let uploading = false;
+export async function upload() {
+  const user = cachedUser();
+  if (uploading || !user || !navigator.onLine || !readCache(user.id)?.pending.length) return notify();
+  uploading = true;
+  try {
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) return;
+    const store = await fetchStore();
+    if (!store) return;
+    const { pending } = readCache(user.id);
+    let db = withUser(structuredClone(store.data), user);
+    const failed = [];
+    for (const change of pending) {
+      if (landed(db, change)) continue;
+      try { db = apply(db, user, change).db; }
+      catch (err) { failed.push({ ...change, error: err.message }); }
+    }
+    if (!(await saveStore(store, db))) return; // someone saved first: next round
+    const sent = new Set(pending.map((c) => c.key));
+    const cache = readCache(user.id); // may have grown while uploading
+    writeCache(user.id, {
+      base: db,
+      pending: cache.pending.filter((c) => !sent.has(c.key)),
+      failed: [...(cache.failed || []), ...failed],
+    });
+  } catch {
+    notify(); // no connection: everything stays queued
+  } finally {
+    uploading = false;
+  }
+}
+
+export function startUploading() {
+  window.addEventListener("online", upload);
+  window.addEventListener("offline", notify);
+  setInterval(upload, 20000);
+  navigator.storage?.persist?.();
+  upload();
+}
+
+// Selling and record-keeping happen on the phone first. Setting up a business,
+// adding shops and joining one need the server.
 async function request(method, path, body = {}) {
   const user = await currentUser();
   const url = new URL(path, "http://local");
   const parts = url.pathname.split("/").filter(Boolean);
-  const query = Object.fromEntries(url.searchParams);
-  if (parts.join("/") === "shops/join") await rpc("join_store", { p_code: String(body.shopCode) });
+  const change = {
+    method, parts, body, query: Object.fromEntries(url.searchParams),
+    key: newId(), at: now(), ids: [],
+  };
 
-  for (let attempt = 0; attempt < 5; attempt++) {
+  if (method === "GET") {
+    return structuredClone(handle(await view(user), user.id, method, parts, change.query, body));
+  }
+
+  if (parts[0] === "businesses" || parts[0] === "shops") {
+    if (parts.join("/") === "shops/join") await rpc("join_store", { p_code: String(body.shopCode) });
     const store = await fetchStore();
-    const db = fill(store?.data);
-    if (!db.users.some((u) => u.id === user.id)) {
-      db.users.push({ id: user.id, email: user.email, name: user.user_metadata?.name || user.email });
-    }
-    const result = structuredClone(handle(db, user.id, method, parts, query, body) ?? null);
-    if (method === "GET") return result;
-    if (!store) {
+    const { db, result } = apply(withUser(store?.data ?? {}, user), user, change);
+    if (store) need(await saveStore(store, db), "Someone else just saved. Try again.");
+    else {
       need(parts[0] === "businesses", "Set up your business first.");
       await rpc("create_store", { p_data: db });
-      return result;
     }
-    const { data, error } = await supabase.from("stores")
-      .update({ data: db, version: store.version + 1, updated_at: now() })
-      .eq("id", store.id).eq("version", store.version).select("version");
-    if (error) throw new Error("Couldn't save. Check your internet and try again.");
-    if (data.length) return result;
+    return structuredClone(result);
   }
-  return fail("Others are saving at the same time. Please try again.");
+
+  const db = await view(user);
+  const { result } = apply(db, user, change); // throws before anything is queued
+  const cache = readCache(user.id);
+  writeCache(user.id, { ...cache, pending: [...cache.pending, change] });
+  upload();
+  return structuredClone(result);
 }
 
 // One-time move of the records saved on this phone into the shared database
