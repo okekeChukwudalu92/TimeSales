@@ -17,6 +17,7 @@ const C = {
 };
 
 const ALL_SHOPS = { id: "all", name: "All Shops" };
+import UploadStatus from "./UploadStatus.jsx";
 
 const navItems = [
   { label: "Dashboard", icon: LayoutDashboard, path: "/dashboard" },
@@ -233,6 +234,7 @@ export default function AppShell() {
         </header>
 
         <div className="flex-1">
+          <UploadStatus />
           <Outlet context={{ selectedShop, setSelectedShop, businessId }} />
         </div>
       </div>
