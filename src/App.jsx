@@ -13,6 +13,7 @@ import Customers from "./pages/Customers.jsx";
 import Reports from "./pages/Reports.jsx";
 import Invoices from "./pages/Invoices.jsx";
 import Team from "./pages/Team.jsx";
+import Analysis from "./pages/Analysis.jsx";
 import Sales from "./pages/Sales.jsx";
 import Workers from "./pages/Workers.jsx";
 import Settings from "./pages/Settings.jsx";
@@ -54,6 +55,7 @@ export default function App() {
           <Route path="/reports" element={<Reports />} />
           <Route path="/invoices" element={<Invoices />} />
           <Route path="/team" element={<Team />} />
+          <Route path="/analysis" element={<Analysis />} />
           <Route path="/sales" element={<Sales />} />
           <Route path="/workers" element={<Workers />} />
           <Route path="/settings" element={<Settings />} />
