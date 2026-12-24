@@ -6,3 +6,11 @@ body {
   font-family: "Inter", sans-serif;
   background-color: #f8fafc;
 }
+
+/* Phones zoom in when a tapped field has text under 16px, then stay zoomed */
+@media (max-width: 1023px) {
+  input, select, textarea { font-size: 16px !important; }
+}
+
+/* Nothing should ever make the page pan sideways */
+html, body { overflow-x: clip; max-width: 100%; }

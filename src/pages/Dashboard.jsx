@@ -42,7 +42,7 @@ const GraphPaper = ({ className = "" }) => (
 function StatCard({ label, value, icon: Icon, accent, i }) {
   return (
     <div
-      className="rounded-2xl bg-white border border-slate-200 p-4 opacity-0"
+      className="rounded-2xl bg-white border border-slate-200 p-4 min-w-0 opacity-0"
       style={{
         boxShadow: "0 1px 2px rgba(15,23,42,0.04), 0 4px 12px rgba(15,23,42,0.04)",
         animation: `fadeUp 400ms ease-out ${i * 45}ms forwards`,
@@ -54,7 +54,7 @@ function StatCard({ label, value, icon: Icon, accent, i }) {
           <Icon size={16} style={{ color: accent }} strokeWidth={2.25} />
         </span>
       </div>
-      <div className="mt-2 text-xl font-semibold tabular-nums text-slate-900">{naira(value)}</div>
+      <div className="mt-2 text-base sm:text-xl break-all font-semibold tabular-nums text-slate-900">{naira(value)}</div>
     </div>
   );
 }
