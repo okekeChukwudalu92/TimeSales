@@ -1,7 +1,8 @@
-// Same interface the pages already use (api.get/post/patch), answered from
-// localStorage instead of the Express backend. Business rules mirror the old
+// Same interface the pages already use (api.get/post/patch). Each business is one
+// shared record in Supabase that every member's phone reads and updates. Business rules mirror the old
 // Postgres functions and row-level security policies.
-import { loadDb, saveDb, getSession, insert } from "./localDb.js";
+import { fill, insert, readPhoneRecords } from "./localDb.js";
+import { supabase } from "./supabase.js";
 
 import { TRACK_STOCK } from "./features.js";
 
@@ -46,8 +47,10 @@ function scope(db, uid, q) {
     allow(db, uid, q.shopId);
     return new Set([q.shopId]);
   }
-  need(q.businessId && ownsBusiness(db, uid, q.businessId), "Not authorized for this business");
-  return new Set(db.shops.filter((s) => s.business_id === q.businessId).map((s) => s.id));
+  // staff get the shops they belong to, the owner gets all of them
+  const ids = db.shops.filter((s) => s.business_id === q.businessId && roleIn(db, uid, s.id)).map((s) => s.id);
+  need(ids.length, "Not authorized for this business");
+  return new Set(ids);
 }
 
 const inScope = (db, table, ids) => db[table].filter((r) => ids.has(r.shop_id));
@@ -475,16 +478,64 @@ function handle(db, uid, method, parts, q, b) {
   return fail(`Unknown request: ${method} /${parts.join("/")}`);
 }
 
-// Each request reads a fresh copy and saves only if it succeeds, so a failed
-// sale (say, not enough stock on line 2) leaves nothing half-written.
+async function currentUser() {
+  const { data } = await supabase.auth.getSession();
+  need(data.session, "Please log in again.");
+  return data.session.user;
+}
+
+async function rpc(name, args) {
+  const { error } = await supabase.rpc(name, args);
+  if (error) throw new Error(error.message);
+}
+
+async function fetchStore() {
+  const { data, error } = await supabase.from("stores").select("id, data, version").maybeSingle();
+  if (error) throw new Error("Couldn't reach the server. Check your internet.");
+  return data;
+}
+
+// Runs the rules on a fresh copy, then saves only if nobody else saved in
+// between. If someone did, start again, so two phones can't sell the same item.
 async function request(method, path, body = {}) {
-  const uid = getSession()?.user.id;
-  need(uid, "Please log in again.");
+  const user = await currentUser();
   const url = new URL(path, "http://local");
-  const db = loadDb();
-  const result = handle(db, uid, method, url.pathname.split("/").filter(Boolean), Object.fromEntries(url.searchParams), body);
-  if (method !== "GET") saveDb(db);
-  return structuredClone(result);
+  const parts = url.pathname.split("/").filter(Boolean);
+  const query = Object.fromEntries(url.searchParams);
+  if (parts.join("/") === "shops/join") await rpc("join_store", { p_code: String(body.shopCode) });
+
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const store = await fetchStore();
+    const db = fill(store?.data);
+    if (!db.users.some((u) => u.id === user.id)) {
+      db.users.push({ id: user.id, email: user.email, name: user.user_metadata?.name || user.email });
+    }
+    const result = structuredClone(handle(db, user.id, method, parts, query, body) ?? null);
+    if (method === "GET") return result;
+    if (!store) {
+      need(parts[0] === "businesses", "Set up your business first.");
+      await rpc("create_store", { p_data: db });
+      return result;
+    }
+    const { data, error } = await supabase.from("stores")
+      .update({ data: db, version: store.version + 1, updated_at: now() })
+      .eq("id", store.id).eq("version", store.version).select("version");
+    if (error) throw new Error("Couldn't save. Check your internet and try again.");
+    if (data.length) return result;
+  }
+  return fail("Others are saving at the same time. Please try again.");
+}
+
+// One-time move of the records saved on this phone into the shared database
+export async function uploadPhoneRecords() {
+  const user = await currentUser();
+  const old = readPhoneRecords();
+  need(old, "There are no records on this phone.");
+  need(!(await fetchStore()), "This account already has records online.");
+  const ownerId = old.businesses[0].owner_id;
+  const db = JSON.parse(JSON.stringify(old).replaceAll(ownerId, user.id));
+  db.users = db.users.map(({ password_hash, ...u }) => (u.id === user.id ? { ...u, email: user.email } : u));
+  await rpc("create_store", { p_data: db });
 }
 
 export const api = {

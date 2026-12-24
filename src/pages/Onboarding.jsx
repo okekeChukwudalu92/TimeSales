@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Building2, Store, ArrowRight, Check, AlertCircle } from "lucide-react";
-import { api } from "../lib/api.js";
+import { api, uploadPhoneRecords } from "../lib/api.js";
+import { readPhoneRecords } from "../lib/localDb.js";
 
 const C = { primary: "#2563EB", primaryDark: "#1D4ED8", success: "#22C55E", danger: "#EF4444", bg: "#F8FAFC", border: "#E2E8F0" };
 const currencies = ["NGN — Nigerian Naira (₦)", "GHS — Ghanaian Cedi (₵)", "KES — Kenyan Shilling (KSh)", "USD — US Dollar ($)"];
@@ -13,6 +14,19 @@ export default function Onboarding() {
   const [shop, setShop] = useState({ name: "" });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  const [code, setCode] = useState("");
+  const hasRecords = Boolean(readPhoneRecords());
+
+  const enter = async (action) => {
+    setError("");
+    try {
+      await action();
+      navigate("/dashboard");
+    } catch (err) {
+      setError(err.message);
+    }
+  };
 
   const steps = [
     { n: 1, label: "Business" },
@@ -144,8 +158,21 @@ export default function Onboarding() {
             </>
           )}
         </div>
+        <div className="mt-4 space-y-2">
+          {hasRecords && (
+            <button onClick={() => enter(uploadPhoneRecords)}
+              className="w-full rounded-xl bg-slate-900 py-2.5 text-sm font-semibold text-white">
+              Bring in this phone's records
+            </button>
+          )}
+          <div className="flex gap-2">
+            <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Joining a shop? Enter code"
+              className="flex-1 min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none" />
+            <button onClick={() => enter(() => api.post("/shops/join", { shopCode: code.trim() }))} disabled={!code.trim()}
+              className="rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold disabled:opacity-40">Join</button>
+          </div>
+        </div>
       </div>
-      <a href="/sync" className="fixed bottom-4 inset-x-0 text-center text-xs font-medium text-blue-600">Restore from cloud backup</a>
-    </div>
+        </div>
   );
 }

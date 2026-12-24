@@ -1,40 +1,28 @@
 import { createContext, useContext, useEffect, useState } from "react";
-import * as db from "../lib/localDb.js";
-
-const { getSession } = db;
+import { supabase } from "../lib/supabase.js";
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [session, setSession] = useState(getSession);
+  const [session, setSession] = useState(null);
+  const [loading, setLoading] = useState(true);
 
-  // keep tabs in step when one logs in or out
   useEffect(() => {
-    const sync = () => setSession(getSession());
-    window.addEventListener("storage", sync);
-    return () => window.removeEventListener("storage", sync);
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+      setLoading(false);
+    });
+    const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
+    return () => data.subscription.unsubscribe();
   }, []);
 
-  const start = async (action) => {
-    try {
-      const next = await action();
-      setSession(next);
-      return { data: { session: next }, error: null };
-    } catch (error) {
-      return { data: { session: null }, error };
-    }
-  };
-
-  const signUp = (email, password, name) => start(() => db.signUp(email, password, name));
-  const signIn = (email, password) => start(() => db.signIn(email, password));
-
-  const signOut = async () => {
-    db.signOut();
-    setSession(null);
-  };
+  const signUp = (email, password, name) =>
+    supabase.auth.signUp({ email, password, options: { data: { name } } });
+  const signIn = (email, password) => supabase.auth.signInWithPassword({ email, password });
+  const signOut = () => supabase.auth.signOut();
 
   return (
-    <AuthContext.Provider value={{ session, user: session?.user ?? null, loading: false, signUp, signIn, signOut }}>
+    <AuthContext.Provider value={{ session, user: session?.user ?? null, loading, signUp, signIn, signOut }}>
       {children}
     </AuthContext.Provider>
   );
