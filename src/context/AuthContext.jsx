@@ -5,8 +5,9 @@ import { USER_KEY, cachedUser, readCache, notify } from "../lib/offline.js";
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [session, setSession] = useState(null);
-  const [loading, setLoading] = useState(true);
+  // open straight away for whoever was last here; check with the server after
+  const [session, setSession] = useState(() => (cachedUser() ? { user: cachedUser() } : null));
+  const [loading, setLoading] = useState(() => !cachedUser());
 
   useEffect(() => {
     // Offline, the saved login can't refresh, so fall back to who was last here
@@ -18,7 +19,7 @@ export function AuthProvider({ children }) {
     };
     supabase.auth.getSession().then(({ data, error }) => {
       if (data.session) remember(data.session);
-      else if (error || !navigator.onLine) setSession(remembered());
+      else setSession(error || !navigator.onLine ? remembered() : null);
       setLoading(false);
     });
     const { data } = supabase.auth.onAuthStateChange((event, next) => {
