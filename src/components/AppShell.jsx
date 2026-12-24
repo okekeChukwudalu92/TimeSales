@@ -22,6 +22,7 @@ import SyncStatus from "./SyncStatus.jsx";
 const navItems = [
   { label: "Dashboard", icon: LayoutDashboard, path: "/dashboard" },
   { label: "Sales", icon: TrendingUp, path: "/sales" },
+  { label: "Analysis", icon: BarChart3, path: "/analysis" },
   { label: "Invoices", icon: FileText, path: "/invoices" },
   { label: "Customers", icon: Users, path: "/customers" },
   { label: "Inventory", icon: Package, path: "/inventory" },

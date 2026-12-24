@@ -20,6 +20,7 @@ export default function Sales() {
   const [sales, setSales] = useState([]);
   const [products, setProducts] = useState([]);
   const [period, setPeriod] = useState("today");
+  const [date, setDate] = useState(""); // one specific day
   const [worker, setWorker] = useState("");
   const [channel, setChannel] = useState("");
   const [returning, setReturning] = useState(null); // sale line
@@ -40,7 +41,7 @@ export default function Sales() {
   const nameOf = (id) => products.find((p) => p.id === id)?.name || "Item";
   const workerNames = [...new Set(sales.map((s) => s.worker_name).filter(Boolean))];
   const from = since(PERIODS[period][1]);
-  const shown = sales.filter((s) => Date.parse(s.created_at) >= from &&
+  const shown = sales.filter((s) => (date ? new Date(s.created_at).toLocaleDateString("en-CA") === date : Date.parse(s.created_at) >= from) &&
     (!worker || s.worker_name === worker) && (!channel || s.channel === channel));
   const total = shown.reduce((sum, s) => sum + s.net_amount, 0);
 
@@ -68,7 +69,7 @@ export default function Sales() {
       </div>
 
       <div className="grid grid-cols-3 gap-2 mb-3">
-        <select aria-label="Period" className={select} value={period} onChange={(e) => setPeriod(e.target.value)}>
+        <select aria-label="Period" className={select} value={period} onChange={(e) => { setPeriod(e.target.value); setDate(""); }}>
           {Object.entries(PERIODS).map(([key, [label]]) => <option key={key} value={key}>{label}</option>)}
         </select>
         <select aria-label="Worker" className={select} value={worker} onChange={(e) => setWorker(e.target.value)}>
@@ -82,6 +83,11 @@ export default function Sales() {
           <option value="CREDIT">Credit</option>
         </select>
       </div>
+
+      <label className="flex items-center gap-2 mb-3 text-xs text-slate-500">
+        Or pick a day
+        <input type="date" className={select} value={date} onChange={(e) => setDate(e.target.value)} />
+      </label>
 
       <div className="rounded-2xl bg-slate-900 text-white px-4 py-3 mb-4 flex items-end justify-between">
         <p className="text-xl font-semibold tabular-nums">{naira(total)}</p>
