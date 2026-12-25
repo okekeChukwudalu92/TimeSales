@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { useOutletContext } from "react-router-dom";
+import WorkerDay from "../components/WorkerDay.jsx";
 import { api } from "../lib/api.js";
 
 const naira = (n) => "₦" + Math.round(n).toLocaleString("en-NG");
@@ -10,6 +11,7 @@ export default function Workers() {
   const [workers, setWorkers] = useState([]);
   const [name, setName] = useState("");
   const [error, setError] = useState("");
+  const [open, setOpen] = useState(null); // worker being viewed
 
   const refresh = useCallback(() => {
     if (!shopId && !businessId) return;
@@ -38,6 +40,8 @@ export default function Workers() {
     });
   };
 
+  if (open) return <WorkerDay worker={open} onBack={() => setOpen(null)} />;
+
   return (
     <div className="max-w-2xl mx-auto px-4 py-6 lg:py-8">
       <h1 className="text-lg font-semibold text-slate-900">Workers</h1>
@@ -57,15 +61,13 @@ export default function Workers() {
       {workers.length === 0 && <p className="text-xs text-slate-400 text-center py-10">No workers yet.</p>}
 
       <div className="space-y-2">
-        {workers.map((w) => (
+        {[...workers].sort((a, b) => b.todayTotal - a.todayTotal).map((w) => (
           <div key={w.id} className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3">
-            <div className="min-w-0">
+            <button onClick={() => setOpen(w)} className="min-w-0 flex-1 text-left">
               <p className="text-sm font-semibold text-slate-900 truncate">{w.name}</p>
-              <p className="text-xs text-slate-400">Today: {naira(w.todayTotal)} · {w.todayCount} sale{w.todayCount === 1 ? "" : "s"}</p>
-            </div>
+              <p className="text-xs text-slate-400">Today: {naira(w.todayTotal)} · {w.todayCount} sale{w.todayCount === 1 ? "" : "s"} · View ›</p>
+            </button>
             <div className="text-right shrink-0">
-              <p className="text-sm font-semibold tabular-nums text-slate-900">{naira(w.total)}</p>
-              <p className="text-xs text-slate-400">{w.count} all time</p>
               <button onClick={() => window.confirm(`Remove ${w.name}?`) && run(() => api.post(`/workers/${w.id}/remove`))}
                 className="text-[11px] font-medium text-red-600">Remove</button>
             </div>
